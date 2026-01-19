@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Calculate early disconnection charges for UP Electricity connections based on UPERC Tariff FY 2025-26">
+    <title>UP Electricity – Early Disconnection Calculator</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <style>
+        :root {
+            --pico-font-size: 100%;
+            --pico-border-radius: 0.5rem;
+        }
+
+        /* Layout Tweaks */
+        header {
+            padding-top: 1rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--pico-muted-border-color);
+            margin-bottom: 3rem;
+        }
+
+        /* Result Box styling */
+        #result {
+            animation: fadeIn 0.3s ease-in;
+            background-color: var(--pico-card-background-color);
+            border: 1px solid var(--pico-card-border-color);
+            border-radius: var(--pico-border-radius);
+            padding: 2rem;
+            margin-top: 2rem;
+            box-shadow: var(--pico-card-box-shadow);
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .result-item {
+            padding: 1rem;
+            background-color: var(--pico-background-color);
+            border-radius: var(--pico-border-radius);
+            text-align: center;
+        }
+
+        .result-item small {
+            display: block;
+            color: var(--pico-muted-color);
+            margin-bottom: 0.25rem;
+            font-size: 0.8em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .result-item strong {
+            font-size: 1.25rem;
+            display: block;
+        }
+
+        .total-banner {
+            background-color: var(--pico-primary-background);
+            color: var(--pico-primary-inverse);
+            padding: 1.5rem;
+            border-radius: var(--pico-border-radius);
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.5rem;
+        }
+
+        /* Print Styles */
+        @media print {
+            body {
+                background: white;
+                color: black;
+                padding: 0;
+                margin: 0;
+            }
+
+            main,
+            header,
+            footer,
+            article,
+            nav,
+            .theme-switcher,
+            button,
+            input,
+            select,
+            textarea {
+                display: none !important;
+            }
+
+            #printTemplate {
+                display: block !important;
+                width: 210mm;
+                min-height: 297mm;
+                padding: 25mm 20mm;
+                margin: 0;
+                background: white;
+                color: black;
+                font-family: 'Times New Roman', Times, serif;
+                font-size: 12pt;
+                line-height: 1.8;
+            }
+
+            #printTemplate h3 {
+                text-align: center;
+                font-size: 14pt;
+                margin-bottom: 20px;
+                text-decoration: underline;
+                color: black;
+            }
+
+            #printTemplate h4 {
+                text-align: center;
+                font-size: 13pt;
+                margin-bottom: 15px;
+                text-decoration: underline;
+                color: black;
+            }
+
+            #printTemplate p {
+                margin-bottom: 8pt;
+                text-align: justify;
+                color: black;
+            }
+
+            #printTemplate strong {
+                font-weight: bold;
+                color: black;
+            }
+
+            #printTemplate ol {
+                margin-left: 20pt;
+                color: black;
+            }
+
+            #printTemplate li {
+                margin-bottom: 6pt;
+                color: black;
+            }
+
+            @page {
+                size: A4;
+                margin: 0;
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container">
+
+        <!-- Navbar -->
+        <nav>
+            <ul>
+                <li><strong>⚡ UP Electricity Tools</strong></li>
+            </ul>
+            <ul>
+                <li>
+                    <details class="dropdown">
+                        <summary role="button" class="outline contrast">Theme</summary>
+                        <ul dir="rtl">
+                            <li><a href="#" onclick="changeTheme(event, 'light')">☀️ Light</a></li>
+                            <li><a href="#" onclick="changeTheme(event, 'dark')">🌙 Dark</a></li>
+                        </ul>
+                    </details>
+                </li>
+            </ul>
+        </nav>
+
+        <header class="container">
+            <hgroup>
+                <h1>Early Disconnection Calculator</h1>
+                <p>Calculate charges based on UPERC Tariff FY 2025-26 & Generate Official Notices</p>
+            </hgroup>
+        </header>
+
+        <!-- Main Calculator Section -->
+        <article>
+            <header>
+                <strong>📊 Calculate Liability</strong>
+            </header>
+
+            <form onsubmit="event.preventDefault(); calculate();">
+                <div class="grid">
+                    <div class="span-2">
+                        <label for="category">
+                            Consumer Category
+                            <select id="category" required onchange="updateUnit()">
+                                <option value="" disabled selected>Select category...</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid">
+                    <label for="load">
+                        Sanctioned Load <small>(kW / kVA)</small>
+                        <input type="number" id="load" placeholder="e.g. 5.0" step="0.1" required>
+                    </label>
+
+                    <label for="connDate">
+                        Connection Release Date
+                        <input type="date" id="connDate" required>
+                    </label>
+                </div>
+
+                <button type="submit" class="primary">Calculate Charges</button>
+            </form>
+
+            <div id="result" style="display:none;"></div>
+        </article>
+
+        <hr style="margin: 3rem 0; border: 0; border-top: 1px solid var(--pico-muted-border-color);">
+
+        <!-- Notice Generator Section -->
+        <div class="grid">
+
+            <!-- Form Side -->
+            <div style="grid-column: span 2;">
+                <article>
+                    <header>
+                        <strong>📄 Generate Notice (Annexure 4.7)</strong>
+                    </header>
+                    <small style="display:block; margin-bottom: 1.5rem; color: var(--pico-muted-color);">
+                        Fill valid details to generate a printable PDF for the Executive Engineer.
+                    </small>
+
+                    <div class="grid">
+                        <label>
+                            Application Date
+                            <input type="date" id="noticeDate">
+                        </label>
+                        <label>
+                            Division (EDD)
+                            <input type="text" id="eddDivision" placeholder="e.g. Lucknow Zone-1">
+                        </label>
+                    </div>
+
+                    <div class="grid">
+                        <label>
+                            Account/Connection No.
+                            <input type="tel" id="connectionNo" placeholder="10-digit Account No." pattern="[0-9]*"
+                                inputmode="numeric">
+                        </label>
+                        <label>
+                            Load to Disconnect
+                            <fieldset role="group">
+                                <input type="number" id="contractedLoad" placeholder="e.g. 5" step="0.1"
+                                    style="width: 70%;">
+                                <select id="loadUnit" style="width: 30%;">
+                                    <option value="kW">kW</option>
+                                    <option value="HP">HP</option>
+                                </select>
+                            </fieldset>
+                        </label>
+                    </div>
+
+                    <label>
+                        Consumer Name
+                        <input type="text" id="consumerName" placeholder="As per electricity bill">
+                    </label>
+
+                    <div class="grid">
+                        <label>
+                            Mobile Number
+                            <input type="tel" id="phoneNumber" placeholder="+91 XXXXX XXXXX" pattern="[0-9]*"
+                                inputmode="numeric">
+                        </label>
+                        <label>
+                            Address (House/Street/Locality)
+                            <input type="text" id="addressLine" placeholder="House No, Street, Locality">
+                        </label>
+                    </div>
+                    <div class="grid">
+                        <label>
+                            City / District
+                            <input type="text" id="city" placeholder="e.g. Lucknow">
+                        </label>
+                        <label>
+                            Pin Code
+                            <input type="number" id="pinCode" placeholder="e.g. 226001" maxlength="6">
+                        </label>
+                    </div>
+
+                    <div class="grid">
+                        <label>
+                            <input type="checkbox" id="prefillAck" checked> Pre-fill Acknowledgement Details
+                        </label>
+                    </div>
+
+                    <div class="grid">
+                        <button class="secondary" onclick="generateNotice()">🖨️ Create Printable Notice</button>
+                        <button class="outline contrast" onclick="printBlankNotice()">📝 Print Blank Template</button>
+                    </div>
+                </article>
+            </div>
+
+        </div>
+
+        <!-- Info & Legal -->
+        <article>
+            <details>
+                <summary><strong>📘 Read Rules: Clause 4.14 (Hindi)</strong></summary>
+                <div style="padding-top: 1rem;">
+                    <p><strong>4.14 अनुबंध (Agreement)</strong></p>
+                    <p>(क) 25 kW से अधिक लोड के लिए स्टाम्प पेपर अनुबंध आवश्यक है।</p>
+                    <p>(ख) 25 kW से कम लोड (घरेलू/दुकान) के लिए आवेदन पत्र ही अनुबंध माना जाएगा।</p>
+                    <p>(ग) उपभोक्ता को अनुबंध की प्रति दी जाएगी।</p>
+                    <p>(घ) अनुबंध न्यूनतम 2 वर्षों के लिए मान्य होता है।</p>
+                    <p><strong>(ज) यदि 2 वर्ष से पहले कनेक्शन कटवाया जाता है:</strong></p>
+                    <ul>
+                        <li>उपभोक्ता को शेष अवधि या 6 महीने (जो कम हो) का फिक्स्ड चार्ज देना होगा।</li>
+                        <li>निजी नलकूप/HT उपभोक्ताओं को लाइन हटाने का खर्च भी देना होगा।</li>
+                    </ul>
+                </div>
+            </details>
+            <details>
+                <summary><strong>🔗 Official References</strong></summary>
+                <ul>
+                    <li><a href="https://uppcl.org/site/writereaddata/siteContent/202511241802081345Press%20English%20FY%202025%2026.pdf"
+                            target="_blank">UPERC Tariff Order FY 2025–26 (Source)</a></li>
+                    <li><a href="https://dvvnl.org/UploadFiles/regulation/3rd%20amendment%20-%2011.8.2006-english.pdf"
+                            target="_blank">Supply Code 2005 (Section 4.14)</a></li>
+                    <li><a href="https://www.pvvnl.org/en/19/44/Disconnection" target="_blank">PVVNL Disconnection</a>
+                    </li>
+                    <li><a href="https://uppcl.org/site/writereaddata/siteContent/202511201244350575ESC%202005%20upto%203rd%20amendment%20ENG.pdf"
+                            target="_blank">Electricity Supply Code 2005 (Consolidated)</a></li>
+                </ul>
+            </details>
+        </article>
+
+        <footer class="container">
+            <small class="contrast">
+                &copy; UP Power Tools • Unofficial Utility Helper • Data from UPERC
+            </small>
+        </footer>
+
+    </main>
+
+    <!-- PRINT TEMPLATE CONTAINER -->
+    <div id="printTemplate" style="display: none;"></div>
+
+    <script>
+        const TARIFFS = {
+            "LMV-1": { unit: "kW", variants: { lifeline: { label: "Lifeline ≤1kW", rate: 50 }, rural: { label: "Rural Domestic", rate: 90 }, urban: { label: "Urban Domestic", rate: 110 } } },
+            "LMV-2": { unit: "kW", variants: { rural: { label: "Rural", rate: 110 }, u4: { label: "Urban ≤4kW", rate: 330 }, o4: { label: "Urban >4kW", rate: 450 } } },
+            "LMV-3": { unit: "kW", variants: { gp: { label: "Gram Panchayat", rate: 2100 }, np: { label: "Nagar Palika", rate: 3200 }, nn: { label: "Nagar Nigam", rate: 4200 } } },
+            "LMV-4": { unit: "kW", variants: { pub: { label: "Public Institution", rate: 300 }, pvt: { label: "Private Institution", rate: 350 } } },
+            "LMV-5": { unit: "HP", variants: { ru: { label: "Rural Un-metered", rate: 170 }, rm: { label: "Rural Metered", rate: 70 }, urb: { label: "Urban Metered", rate: 130 } } },
+            "LMV-6": { unit: "kW", variants: { base: { label: "Industry", rate: 290 } } },
+            "LMV-7": { unit: "kW", variants: { base: { label: "Water Works", rate: 375 } } },
+            "LMV-9": { unit: "kW", variants: { res: { label: "Residential Temporary", rate: 200 }, oth: { label: "Other Temporary", rate: 300 } } },
+            "HV": { unit: "kVA", variants: { hv1: { label: "HV-1 Bulk Load", rate: 300 }, hv2: { label: "HV-2 Heavy Industry", rate: 270 }, hv4: { label: "HV-4 Lift Irrigation", rate: 350 } } }
+        };
+
+        function changeTheme(event, theme) {
+            event.preventDefault();
+            document.documentElement.setAttribute('data-theme', theme);
+        }
+
+        function populateCategories() {
+            const select = document.getElementById("category");
+            for (const [cat, data] of Object.entries(TARIFFS)) {
+                const group = document.createElement("optgroup");
+                group.label = `${cat} (${data.unit})`;
+                for (const [key, variant] of Object.entries(data.variants)) {
+                    const opt = document.createElement("option");
+                    opt.value = variant.rate;
+                    opt.textContent = `${cat}: ${variant.label} – ₹${variant.rate} / ${data.unit}`;
+                    opt.dataset.unit = data.unit; // Store unit for auto-select
+                    group.appendChild(opt);
+                }
+                select.appendChild(group);
+            }
+        }
+
+        function updateUnit() {
+            const cat = document.getElementById("category");
+            const unit = cat.options[cat.selectedIndex].dataset.unit;
+            const unitSelect = document.getElementById("loadUnit");
+
+            if (unit === "HP" || unit === "BHP") unitSelect.value = "HP";
+            else unitSelect.value = "kW"; // Default to kW for kW/kVA
+        }
+
+        function calculate() {
+            const categorySelect = document.getElementById("category");
+            const rate = parseFloat(categorySelect.value);
+            const load = parseFloat(document.getElementById("load").value);
+            const connDate = new Date(document.getElementById("connDate").value);
+
+            if (!rate) {
+                alert("Please select a Consumer Category.");
+                return;
+            }
+            if (isNaN(load) || load <= 0) {
+                alert("Please enter a valid Sanctioned Load.");
+                return;
+            }
+            if (isNaN(connDate.getTime())) {
+                alert("Please select a valid Connection Date.");
+                return;
+            }
+
+            let today = new Date();
+            let monthsUsed = (today.getFullYear() - connDate.getFullYear()) * 12 +
+                (today.getMonth() - connDate.getMonth());
+
+            if (monthsUsed < 0) monthsUsed = 0;
+
+            let remaining = 24 - monthsUsed;
+            if (remaining < 0) remaining = 0;
+
+            let chargeable = Math.min(6, remaining);
+            let total = rate * load * chargeable;
+
+            const rDiv = document.getElementById("result");
+            rDiv.style.display = "block";
+            rDiv.innerHTML = `
+                <div class="result-grid">
+                    <div class="result-item">
+                        <small>Agreement Consumed</small>
+                        <strong>${monthsUsed} Months</strong>
+                    </div>
+                    <div class="result-item">
+                        <small>Lock-in Remaining</small>
+                        <strong>${remaining} Months</strong>
+                    </div>
+                    <div class="result-item">
+                        <small>Billable Months</small>
+                        <strong>${chargeable}</strong>
+                    </div>
+                    <div class="result-item">
+                        <small>Penalty Rate</small>
+                        <strong>₹${rate}/kW</strong>
+                    </div>
+                </div>
+                <div class="total-banner">
+                    Total Disconnection Charge: ₹${total.toFixed(2)}
+                </div>
+                <p style="text-align:center; margin-top:1rem; font-size:0.9rem; color:var(--pico-muted-color)">
+                    *Excludes GST, pending dues, or dismantle charges if applicable.
+                </p>
+            `;
+
+            // Smooth scroll to result
+            rDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function generateNotice() {
+            const fields = ['noticeDate', 'eddDivision', 'connectionNo', 'contractedLoad', 'consumerName', 'addressLine', 'city', 'pinCode', 'phoneNumber'];
+            const val = {};
+            let missing = false;
+
+            fields.forEach(f => {
+                val[f] = document.getElementById(f).value;
+                if (!val[f]) missing = true;
+            });
+
+            // Get unit
+            val.loadUnit = document.getElementById('loadUnit').value;
+
+            if (missing) {
+                alert("Please complete all fields to generate the notice.");
+                return;
+            }
+
+            // Combine address parts
+            val.consumerAddress = `${val.addressLine}, ${val.city} - ${val.pinCode}`;
+
+            const dateObj = new Date(val.noticeDate);
+            const formattedDate = dateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+
+            const content = `
+                <div style="font-family: Arial, sans-serif; padding: 25px; line-height: 1.4; color: #000; max-width: 210mm; margin: 0 auto;">
+                    <div style="text-align: right; font-weight: bold; margin-bottom: 5px; font-size: 0.9em;">
+                        Annexure – 4.7(Ref. Clause 4.14 (g))
+                    </div>
+                    
+                    <div style="text-align: center; font-weight: bold; text-decoration: underline; margin-bottom: 15px; font-size: 1.1em;">
+                        Format for Disconnection
+                    </div>
+
+                    <div style="text-align: right; margin-bottom: 15px;">
+                        Date: ${formattedDate}
+                    </div>
+
+                    <div style="margin-bottom: 10px;">
+                        To<br>
+                        The Executive Engineer ( EDD )<br>
+                        <span style="border-bottom: 1px dashed #000; padding-bottom: 2px;">${val.eddDivision}</span>
+                    </div>
+
+                    <p style="text-align: justify; margin-bottom: 10px;">
+                        A connection, No. <span style="font-weight: bold; border-bottom: 1px dashed #000;">${val.connectionNo}</span> 
+                        for contracted load of <span style="font-weight: bold; border-bottom: 1px dashed #000;">${val.contractedLoad}</span> ${val.loadUnit} 
+                        exists in the name of <span style="font-weight: bold; border-bottom: 1px dashed #000;">${val.consumerName}</span> 
+                        at <span style="font-weight: bold; border-bottom: 1px dashed #000;">${val.consumerAddress}</span> (address). 
+                        It is requested that the above connection may please be disconnected, and the relevant agreement with the Corporation be terminated forthwith.
+                    </p>
+
+                    <p style="margin-bottom: 5px;">Following documents are enclosed herewith:</p>
+                    <div style="margin-left: 0px; margin-bottom: 15px;">
+                        1. Copy of last bill.<br>
+                        2. Copy of payment receipt of last bill.
+                    </div>
+
+                    <div style="margin-bottom: 20px;">
+                        Thanking you,<br>
+                        ( Signatures )
+                    </div>
+
+                    <div style="margin-bottom: 20px;">
+                        Name, Address, Phone number of<br>
+                        consumer<br><br>
+                        <strong>${val.consumerName}</strong><br>
+                        ${val.consumerAddress}<br>
+                        ${val.phoneNumber}
+                    </div>
+
+                    <div style="text-align: center; font-weight: bold; margin-bottom: 10px; margin-top: 25px;">
+                        ACKNOWLEDGEMENT
+                    </div>
+
+                    <p style="text-align: justify; margin-bottom: 30px;">
+                        Application of Sh./Smt/M/s ${document.getElementById('prefillAck').checked ? `<span style="font-weight: bold; border-bottom: 1px dashed #000;">${val.consumerName}</span>` : '______________________________'} 
+                        is, complete in all respects/has following shortcomings, for disconnection/termination of contract has been received in this office on 
+                        ${document.getElementById('prefillAck').checked ? `<span style="border-bottom: 1px dashed #000;">${formattedDate}</span>` : '____________________'} (date). 
+                        In this connection, the applicant is given a reference number ____________________ to be used in all future correspondence.
+                    </p>
+
+                    <div style="text-align: right; margin-top: 15px;">
+                        (Signatures and seal of the rep. of the Licensee)
+                    </div>
+                </div>
+            `;
+
+            document.getElementById("printTemplate").innerHTML = content;
+            setTimeout(() => window.print(), 200);
+        }
+
+        function printBlankNotice() {
+            const content = `
+                <div style="font-family: Arial, sans-serif; padding: 25px; line-height: 1.5; color: #000; max-width: 210mm; margin: 0 auto;">
+                    <div style="text-align: right; font-weight: bold; margin-bottom: 5px; font-size: 0.9em;">
+                        Annexure – 4.7(Ref. Clause 4.14 (g))
+                    </div>
+                    
+                    <div style="text-align: center; font-weight: bold; text-decoration: underline; margin-bottom: 15px; font-size: 1.1em;">
+                        Format for Disconnection
+                    </div>
+
+                    <div style="text-align: right; margin-bottom: 15px;">
+                        Date: __________________
+                    </div>
+
+                    <div style="margin-bottom: 15px;">
+                        To<br>
+                        The Executive Engineer ( EDD )<br>
+                        _______________________________________________________
+                    </div>
+
+                    <p style="text-align: justify; margin-bottom: 15px;">
+                        A connection, No. ________________________________________ for contracted load of ___________ kW/HP 
+                        exists in the name of ________________________________________ 
+                        at ____________________________________________________________________________________________________ (address). 
+                        It is requested that the above connection may please be disconnected, and the relevant agreement with the Corporation be terminated forthwith.
+                    </p>
+
+                    <p style="margin-bottom: 5px;">Following documents are enclosed herewith:</p>
+                    <div style="margin-left: 0px; margin-bottom: 15px;">
+                        1. Copy of last bill.<br>
+                        2. Copy of payment receipt of last bill.
+                    </div>
+
+                    <div style="margin-bottom: 25px;">
+                        Thanking you,<br>
+                        ( Signatures )
+                    </div>
+
+                    <div style="margin-bottom: 20px;">
+                        Name, Address, Phone number of<br>
+                        consumer<br><br>
+                    </div>
+
+                    <div style="text-align: center; font-weight: bold; margin-bottom: 15px; margin-top: 25px;">
+                        ACKNOWLEDGEMENT
+                    </div>
+
+                    <p style="text-align: justify; margin-bottom: 35px;">
+                        Application of Sh./Smt/M/s ________________________________________ 
+                        is, complete in all respects/has following shortcomings, for disconnection/termination of contract has been received in this office on 
+                        ____________________ (date). 
+                        In this connection, the applicant is given a reference number ____________________ to be used in all future correspondence.
+                    </p>
+
+                    <div style="text-align: right; margin-top: 15px;">
+                        (Signatures and seal of the rep. of the Licensee)
+                    </div>
+                </div>
+            `;
+
+            document.getElementById("printTemplate").innerHTML = content;
+            setTimeout(() => window.print(), 200);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            populateCategories();
+            const d = new Date();
+            const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            document.getElementById('noticeDate').value = today;
+        });
+    </script>
+</body>
+
+</html>
